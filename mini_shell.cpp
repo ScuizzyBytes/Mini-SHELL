@@ -1,15 +1,16 @@
 // IMPORTENT INCLUDES
 
 #include <iostream>
-#include <sstream>
 #include <string>
 #include <filesystem>
 #include <cstdlib>
 #include <fstream>
-#include <termios.h>
-#include <unistd.h>
 #include <vector>
 #include <csignal>
+#include "AppOpener.h"
+#include <sstream>
+#include <iomanip>
+#include <system_error>
 
 // Ctrl + C Blocker COMMAND # for windows and linux with macOs
 
@@ -57,19 +58,16 @@ void applyChangeCommandIndex(bool is_up, const vector<string> &history, int &his
 
 string make_prompt(const filesystem::path &current, const filesystem::path &home)
 {
+    const string home_str = home.lexically_normal().string();
+    const string curr_str = current.lexically_normal().string();
 
-    string home_str = home.string();
-    string curr_str = current.string();
-
-    if (home_str == curr_str)
-
-        return string("\033[32m") + "MINI SHELL ~!" + "\033[0m";
+    if (curr_str == home_str)
+        return "\033[32mMINI-SHELL ~ $ \033[0m";
 
     if (curr_str.starts_with(home_str + "/"))
+        return "\033[32mMINI-SHELL ~" + curr_str.substr(home_str.size()) + " $ \033[0m";
 
-        return string("\033[32m") + "MINI SHELL ~" + curr_str.substr(home_str.size()) + "! \033[0m";
-
-    return "\033[32m MINISHELL" + curr_str + "! \033[0m";
+    return "\033[32mMINI-SHELL " + curr_str + " $ \033[0m";
 }
 
 // Open Folder COMMAND
@@ -77,25 +75,32 @@ string make_prompt(const filesystem::path &current, const filesystem::path &home
 string open_folder(const string &arg, const filesystem::path &home)
 {
     filesystem::path target = arg;
+    if (arg == "~")
+        target = home;
+    else if (arg.starts_with("~/"))
+        target = home / arg.substr(2);
 
-    if (!filesystem::exists(target))
+    error_code ec;
+    if (!filesystem::exists(target, ec) || ec)
     {
-        cout << "\n";
-        cout << string("\033[31m") + "No such a direcotory!" << "\n \033[31m";
-        return string("\033[32m") + "MINI SHELL ~" + filesystem::current_path().string() + "!";
+        cerr << "cd: no such path: " << arg << '\n';
+        return make_prompt(filesystem::current_path(), home);
     }
 
-    if (!filesystem::is_directory(target))
+    if (!filesystem::is_directory(target, ec) || ec)
     {
-        cout << string("\033[31m") + "Not a Directory: " << arg << "\n \033[0m";
-        return string("\033[32m") + "MINI SHELL ~!" + "\033[0m";
+        cerr << "cd: not a directory: " << arg << '\n';
+        return make_prompt(filesystem::current_path(), home);
     }
 
-    filesystem::current_path(target);
+    filesystem::current_path(target, ec);
+    if (ec)
+    {
+        cerr << "cd: " << ec.message() << '\n';
+        return make_prompt(filesystem::current_path(), home);
+    }
 
-    string current_folder = filesystem::current_path().string();
-
-    return string("\033[32m") + "MINI SHELL ~" + current_folder + "! \033[0m";
+    return make_prompt(filesystem::current_path(), home);
 }
 
 // Set-Home COMMAND
@@ -118,18 +123,22 @@ filesystem::path getHome()
 
 // Open Folder COMMAND
 
-void open_file(string &filename, const string &text)
+bool open_file(const string &filename, const string &text)
 {
     ofstream file(filename, ios::app);
+    if (!file)
+        return false;
 
     file << text << "\n";
+    return static_cast<bool>(file);
 }
 
 // touch COMMAND
 
-void create_file(const string &filename)
+bool create_file(const string &filename)
 {
-    ofstream(filename, ios::app);
+    ofstream file(filename, ios::app);
+    return static_cast<bool>(file);
 }
 
 // clear COMMAND
@@ -177,31 +186,35 @@ void cmd_ls(const filesystem::path &target = filesystem::current_path())
 
 // rm <item> COMMAND
 
-void RemoveItems(const string &nameItem)
+bool RemoveItems(const string &nameItem)
 {
-    filesystem::remove(nameItem);
+    error_code ec;
+    const bool removed = filesystem::remove(nameItem, ec);
+    return removed && !ec;
 }
 
 // mkdir <directory> COMMAND
 
-void Create_Directory(const string &nameDirectory)
+bool Create_Directory(const string &nameDirectory)
 {
-    filesystem::create_directory(nameDirectory);
+    error_code ec;
+    const bool created = filesystem::create_directory(nameDirectory, ec);
+    return created && !ec;
 }
 
 // cat <file> COMMAND
 
-string CatCommand(const string &filename)
+bool CatCommand(const string &filename)
 {
-
     ifstream file(filename);
+    if (!file)
+        return false;
 
     string line;
     while (getline(file, line))
-
         cout << line << "\n";
 
-    return line;
+    return !file.bad();
 }
 
 // main function COMMAND
@@ -213,117 +226,113 @@ int main()
     string lines_char(30, '=');
 
     const filesystem::path home = getHome();
-    filesystem::current_path(home);
+    error_code ec;
+    filesystem::current_path(home, ec);
+    if (ec)
+    {
+        cerr << "Could not change to home directory: " << ec.message() << '\n';
+        return 1;
+    }
 
-    string commands;
     string start_shell = make_prompt(filesystem::current_path(), home);
 
     while (true)
     {
-
         cout << start_shell;
 
-        if (getline(cin, commands))
+        string input_line;
+        if (!getline(cin, input_line))
         {
-            istringstream iss(commands);
-            string commands, arg;
-
-            if (!(iss >> commands))
-
-                continue;
-
-            // Open Folder Command
-            if (commands == "cd")
-            {
-                if (iss >> arg)
-                    start_shell = open_folder(arg, home);
-                else
-                    cout << string("\033[31m") + "cd requires path!\n" + "\033[0m";
-            }
-            // Open File Command
-            else if (commands == "open")
-            {
-                if (iss >> arg)
-                {
-                    string text_file;
-                    cout << string("\033[35m") + "write what ever you want: " + "\033[0m";
-
-                    getline(cin, text_file);
-                    open_file(arg, text_file);
-                }
-                else
-
-                    cout << string("\033[31m") + "command open: requires filename!\n" + "\033[0m";
-            }
-            // CatCommand
-            else if (commands == "cat")
-            {
-                if (iss >> arg)
-
-                    CatCommand(arg);
-            }
-            else if (commands == "set-home")
-            {
-                filesystem::current_path(home);
-                start_shell = string("\033[32m") + "MINI SHELL ~" + home.string() + "! \033[32m";
-            }
-
-            // Listdir Command
-            else if (commands == "ls")
-
-                cmd_ls();
-            // In what folder are you in Command
-            else if (commands == "pwd")
-
-                print_pwd();
-
-            // Clear Terminal Command
-            else if (commands == "clear")
-
-                clearTerm();
-
-            // Create File
-            else if (commands == "touch")
-            {
-                if (iss >> arg)
-                    create_file(arg);
-            }
-
-            // Make Directory
-            else if (commands == "mkdir")
-            {
-                if (iss >> arg)
-                    Create_Directory(arg);
-            }
-
-            // Remove Item
-            else if (commands == "rm")
-            {
-                if (iss >> arg)
-                {
-                    if (filesystem::exists(arg))
-                        RemoveItems(arg);
-                    }
-                    else
-                        cout << "No such Items with name" << arg << " found!\n";
-            }
-            // Exit The SHELL command
-
-            else if (commands == "exit")
-            {
-                cout << lines_char << "\n";
-                cerr << "You has been exit Succesfully!";
-                cout << "\n"
-                     << lines_char << "\n";
-                return 1;
-            }
-            // No Command found
-            else
-
-                cout << string("\033[31m") + "No command found!: " << commands << "\n \033[0m";
+            cout << '\n';
+            break;
         }
+
+        istringstream iss(input_line);
+        string command, arg;
+        if (!(iss >> command))
+            continue;
+
+        if (command == "cd")
+        {
+            if (iss >> quoted(arg))
+                start_shell = open_folder(arg, home);
+            else
+                cerr << "cd: path required\n";
+        }
+        else if (command == "open")
+        {
+            if (!(iss >> quoted(arg)))
+            {
+                cerr << "open: filename required\n";
+                continue;
+            }
+
+            string text_file;
+            cout << "write one line to append: ";
+            if (!getline(cin, text_file))
+                break;
+            if (!open_file(arg, text_file))
+                cerr << "open: could not write file: " << arg << '\n';
+        }
+        else if (command == "cat")
+        {
+            if (!(iss >> quoted(arg)))
+                cerr << "cat: filename required\n";
+            else if (!CatCommand(arg))
+                cerr << "cat: could not read file: " << arg << '\n';
+        }
+        else if (command == "set-home")
+        {
+            filesystem::current_path(home, ec);
+            if (ec)
+                cerr << "set-home: " << ec.message() << '\n';
+            else
+                start_shell = make_prompt(filesystem::current_path(), home);
+        }
+        else if (command == "ls")
+            cmd_ls();
+        else if (command == "pwd")
+            print_pwd();
+        else if (command == "clear")
+            clearTerm();
+        else if (command == "touch")
+        {
+            if (!(iss >> quoted(arg)))
+                cerr << "touch: filename required\n";
+            else if (!create_file(arg))
+                cerr << "touch: could not create file: " << arg << '\n';
+        }
+        else if (command == "mkdir")
+        {
+            if (!(iss >> quoted(arg)))
+                cerr << "mkdir: directory name required\n";
+            else if (!Create_Directory(arg))
+                cerr << "mkdir: could not create directory: " << arg << '\n';
+        }
+        else if (command == "app")
+        {
+            if (!(iss >> quoted(arg)))
+                cerr << "app: program name required\n";
+            else if (!AppOpener::open(arg))
+                cerr << "app: could not start: " << arg << '\n';
+            else
+                cout << "Started: " << arg << '\n';
+        }
+        else if (command == "rm")
+        {
+            if (!(iss >> quoted(arg)))
+                cerr << "rm: path required\n";
+            else if (!RemoveItems(arg))
+                cerr << "rm: could not remove: " << arg << '\n';
+        }
+        else if (command == "exit")
+        {
+            cout << lines_char << "\nYou exited successfully\n" << lines_char << '\n';
+            return 0;
+        }
+        else
+            cerr << "Unknown command: " << command << '\n';
     }
 
-    // Exit Code
     return 0;
 }

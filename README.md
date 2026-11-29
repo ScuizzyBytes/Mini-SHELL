@@ -81,7 +81,7 @@ Requires a C++20 compliant compiler (`g++ 10+` or `clang 11+`).
 
 ### Build
 ```bash
-g++ -std=c++20 -Wall -Wextra main.cpp -o mini_shell
+g++ -std=c++20 -Wall -Wextra mini_shell.cpp -o mini_shell
 ```
 
 ### Launch
