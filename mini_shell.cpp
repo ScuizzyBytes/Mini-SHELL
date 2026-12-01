@@ -64,7 +64,7 @@ string make_prompt(const filesystem::path &current, const filesystem::path &home
     if (curr_str == home_str)
         return "\033[32mMINI-SHELL ~ $ \033[0m";
 
-    if (curr_str.starts_with(home_str + "/"))
+    if (curr_str.rfind(home_str + "/") == 0)
         return "\033[32mMINI-SHELL ~" + curr_str.substr(home_str.size()) + " $ \033[0m";
 
     return "\033[32mMINI-SHELL " + curr_str + " $ \033[0m";
@@ -77,7 +77,7 @@ string open_folder(const string &arg, const filesystem::path &home)
     filesystem::path target = arg;
     if (arg == "~")
         target = home;
-    else if (arg.starts_with("~/"))
+    else if (arg.rfind("~/") == 0)
         target = home / arg.substr(2);
 
     error_code ec;
@@ -137,7 +137,19 @@ bool open_file(const string &filename, const string &text)
 
 bool create_file(const string &filename)
 {
-    ofstream file(filename, ios::app);
+    error_code ec;
+    filesystem::path target(filename);
+
+    if (filesystem::exists(target, ec) && !ec)
+    {
+        filesystem::last_write_time(target, filesystem::file_time_type::clock::now(), ec);
+        return !ec;
+    }
+
+    if (ec)
+        return false;
+
+    ofstream file(target, ios::app);
     return static_cast<bool>(file);
 }
 
@@ -281,6 +293,59 @@ int main()
             else if (!CatCommand(arg))
                 cerr << "cat: could not read file: " << arg << '\n';
         }
+        else if (command == "help")
+        {
+            cout << lines_char << "\n";
+            cout << "Available commands:\n";
+            cout << "cd <path>       - Change directory\n";
+            cout << "open <file>     - Open a file and append text\n";
+            cout << "cat <file>      - Display the contents of a file\n";
+            cout << "echo <text>     - Print text to the console\n";
+            cout << "set-home        - Set the current directory as home\n";
+            cout << "ls [path]       - List files and directories\n";
+            cout << "pwd             - Print the current working directory\n";
+            cout << "clear           - Clear the terminal screen\n";
+            cout << "touch <file>    - Create an empty file\n";
+            cout << "mkdir <dir>     - Create a new directory\n";
+            cout << "app <program>   - Open an application\n";
+            cout << "rm <item>       - Remove a file or directory\n";
+            cout << "exit            - Exit the shell\n";
+            cout << lines_char << "\n";
+        }
+        else if (command == "rn") {
+            string source, destination;
+            if (!(iss >> quoted(source) >> quoted(destination))) {
+                cerr << "mv: source and destination required\n";
+                continue;
+            }
+            else {
+                error_code ec;
+                filesystem::rename(source, destination, ec);
+                if (ec) {
+                    cerr << "mv: could not move: " << source << " to " << destination << ": " << ec.message() << '\n';
+                }
+            }
+        }
+        else if (command == "cp") {
+            string source, destination;
+            if (!(iss >> quoted(source) >> quoted(destination))) {
+                cerr << "cp: source and destination required\n";
+                continue;
+            }
+            else {
+                error_code ec;
+                filesystem::copy(source, destination, ec);
+                if (ec) {
+                    cerr << "cp: could not copy: " << source << " to " << destination << ": " << ec.message() << '\n';
+                }
+            }
+        }
+        else if (command == "echo") {
+            string line;
+            if (getline(iss, line)) {
+                cout << line << '\n';
+            }
+        }
         else if (command == "set-home")
         {
             filesystem::current_path(home, ec);
@@ -290,7 +355,12 @@ int main()
                 start_shell = make_prompt(filesystem::current_path(), home);
         }
         else if (command == "ls")
-            cmd_ls();
+        {
+            if (iss >> quoted(arg))
+                cmd_ls(arg);
+            else
+                cmd_ls();
+        }
         else if (command == "pwd")
             print_pwd();
         else if (command == "clear")
