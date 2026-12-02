@@ -7,7 +7,7 @@
 #include <fstream>
 #include <vector>
 #include <csignal>
-#include "AppOpener.cpp"
+#include "AppOpener.h"
 #include <sstream>
 #include <iomanip>
 #include <system_error>
@@ -17,6 +17,7 @@
 #include <sys/wait.h>
 #include <termios.h>
 #include <unistd.h>
+#include "python_file_runner.h"
 
 // Ctrl + C Blocker COMMAND # for windows and linux with macOs
 
@@ -654,7 +655,7 @@ int main()
                 cout << "Started: " << arg << '\n';
         }
 
-        // Run command as root with sudo privileges
+        // Run command as root with sudo privileges 
 
         else if (command == "root") {
             string root_command;
@@ -669,6 +670,19 @@ int main()
 
             if (!run_as_root(root_command))
                 last_command_succeeded = false;
+        }
+        else if (command == "python")
+        {
+            if (!(iss >> quoted(arg)))
+            {
+                cerr << "python: file path required\n";
+                last_command_succeeded = false;
+            }
+            else
+            {
+                PythonFileRunner pythonRunner;
+                pythonRunner.runPythonFile(arg);
+            }
         }
         else if (command == "rm")
         {
