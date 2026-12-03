@@ -18,6 +18,7 @@
 #include <termios.h>
 #include <unistd.h>
 #include "python_file_runner.h"
+#include "G++_code_runner.h"
 
 // Ctrl + C Blocker COMMAND # for windows and linux with macOs
 
@@ -120,7 +121,7 @@ bool read_command_line(const string &prompt, const vector<string> &history, stri
             return true;
         }
 
-        if (ch == '\x04') // Ctrl+D
+        if (ch == '\x04')
         {
             cout << '\n';
             return !line.empty();
@@ -659,23 +660,6 @@ int main()
             else
                 cout << "gsh app Started: " << arg << '\n';
         }
-
-        // Run command as root with sudo privileges 
-
-        else if (command == "root") {
-            string root_command;
-            getline(iss, root_command);
-            const size_t first_command_char = root_command.find_first_not_of(" \t");
-            if (first_command_char == string::npos) {
-                cerr << "gsh root: command required\n";
-                last_command_succeeded = false;
-                continue;
-            }
-            root_command.erase(0, first_command_char);
-
-            if (!run_as_root(root_command))
-                last_command_succeeded = false;
-        }
         else if (command == "python")
         {
             if (!(iss >> quoted(arg)))
@@ -715,6 +699,54 @@ int main()
                          << ((status.permissions() & filesystem::perms::owner_read) != filesystem::perms::none ? 'r' : '-')
                          << ((status.permissions() & filesystem::perms::owner_write) != filesystem::perms::none ? 'w' : '-')
                          << ((status.permissions() & filesystem::perms::owner_exec) != filesystem::perms::none ? 'x' : '-') << "\n";
+                }
+            }
+        }
+        else if (command == "g++")
+        {
+            if (!(iss >> quoted(arg)))
+            {
+                cerr << "gsh g++: file path required\n";
+                last_command_succeeded = false;
+            }
+            else
+            {
+                GPPCodeRunner gppRunner;
+                gppRunner.runGPPCode(arg);
+            }
+        }
+        else if (command == "kill") {
+            if (!(iss >> quoted(arg))) {
+                cerr << "gsk kill: failed to read PID\n";
+                last_command_succeeded = false;
+            }
+            else {
+                try {
+                    int pid = stoi(arg);
+                    if (kill(pid, SIGKILL) == 0) {
+                        cout << "signal SIGKILL sentot procces: " << pid << "\n";
+                        last_command_succeeded = true;
+                    }
+                    else if (errno == ESRCH) {
+                        cerr << "gsh kill: no such process with PID " << pid << '\n';
+                        last_command_succeeded = false;
+                    }
+                    else if (errno == EPERM) {
+                        cerr << "gsh kill: permission denied to send signal to PID " << pid << '\n';
+                        last_command_succeeded = false;
+                    }
+                    else {
+                        cerr << "gsh kill: failed to send signal to PID " << pid << ": " << strerror(errno) << '\n';
+                        last_command_succeeded = false;
+                    }
+                }
+                catch (const std::invalid_argument&) {
+                    cerr << "gsh kill: invalid PID\n";
+                    last_command_succeeded = false;
+                }
+                catch (const std::out_of_range&) {
+                    cerr << "gsh kill: PID out of range\n";
+                    last_command_succeeded = false;
                 }
             }
         }

@@ -23,7 +23,7 @@ public:
 #if defined(__unix__) || defined(__APPLE__)
         if (WIFEXITED(rawStatus)) {
             int exitCode = WEXITSTATUS(rawStatus);
-            if (exitCode != 0) {
+            if (exitCode != 0) {    
                 std::cerr << "Error: Python exited with code " << exitCode << ".\n";
                 return false;
             }
