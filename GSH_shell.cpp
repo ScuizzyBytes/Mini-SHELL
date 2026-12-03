@@ -31,7 +31,6 @@ void DisableExitHotkey()
 }
 
 using namespace std;
-namespace filesystem = std::filesystem;
 
 // Just give a fuck
 
@@ -190,11 +189,11 @@ string make_prompt(const filesystem::path &current, const filesystem::path &home
     string prompt;
 
     if (curr_str == home_str)
-        prompt = "MINI-SHELL ~ $ ";
+        prompt = "gsh ~ $ ";
     else if (curr_str.rfind(home_str + "/") == 0)
-        prompt = "MINI-SHELL ~" + curr_str.substr(home_str.size()) + " $ ";
+        prompt = "gsh ~" + curr_str.substr(home_str.size()) + " $ ";
     else
-        prompt = "MINI-SHELL " + curr_str + " $ ";
+        prompt = "gsh " + curr_str + " $ ";
 
     return string(last_command_succeeded ? "\033[32m" : "\033[31m") + prompt + "\033[0m";
 }
@@ -278,14 +277,14 @@ void open_folder(const string &arg, const filesystem::path &home, bool &succeede
     error_code ec;
     if (!filesystem::exists(target, ec) || ec)
     {
-        cerr << "cd: no such path: " << arg << '\n';
+        cerr << "gsh cd: no such path: " << arg << '\n';
         succeeded = false;
         return;
     }
 
     if (!filesystem::is_directory(target, ec) || ec)
     {
-        cerr << "cd: not a directory: " << arg << '\n';
+        cerr << "gsh cd: not a directory: " << arg << '\n';
         succeeded = false;
         return;
     }
@@ -293,7 +292,7 @@ void open_folder(const string &arg, const filesystem::path &home, bool &succeede
     filesystem::current_path(target, ec);
     if (ec)
     {
-        cerr << "cd: " << ec.message() << '\n';
+        cerr << "gsh cd: " << ec.message() << '\n';
         succeeded = false;
     }
 }
@@ -432,6 +431,8 @@ int main()
     DisableExitHotkey();
 
     string lines_char(30, '=');
+    string help_lines(61, '=');
+    string header = "Welcome to GSH (Genius Shell) - A simple shell implementation";
 
     const filesystem::path home = getHome();
     error_code ec;
@@ -444,6 +445,10 @@ int main()
 
     bool last_command_succeeded = true;
     vector<string> command_history;
+
+    cout << "\033[1;36m" << help_lines << "\033[0m\n"
+         << "\033[1;32m" << header << "\033[0m\n"
+         << "\033[1;36m" << help_lines << "\033[0m\n";
 
     while (true)
     {
@@ -468,7 +473,7 @@ int main()
                 open_folder(arg, home, last_command_succeeded);
             else
             {
-                cerr << "cd: path required\n";
+                cerr << "gsh cd: path required\n";
                 last_command_succeeded = false;
             }
         }
@@ -476,7 +481,7 @@ int main()
         {
             if (!(iss >> quoted(arg)))
             {
-                cerr << "open: filename required\n";
+                cerr << "gsh open: filename required\n";
                 last_command_succeeded = false;
                 continue;
             }
@@ -487,7 +492,7 @@ int main()
                 break;
             if (!open_file(arg, text_file))
             {
-                cerr << "open: could not write file: " << arg << '\n';
+                cerr << "gsh open: could not write file: " << arg << '\n';
                 last_command_succeeded = false;
             }
         }
@@ -495,18 +500,18 @@ int main()
         {
             if (!(iss >> quoted(arg)))
             {
-                cerr << "cat: filename required\n";
+                cerr << "gsh cat: filename required\n";
                 last_command_succeeded = false;
             }
             else if (!CatCommand(arg))
             {
-                cerr << "cat: could not read file: " << arg << '\n';
+                cerr << "gsh cat: could not read file: " << arg << '\n';
                 last_command_succeeded = false;
             }
         }
         else if (command == "help")
         {
-            cout << lines_char << "\n";
+            cout << "\033[1;36m" << help_lines << "\033[0m\n";
             cout << "Available commands:\n";
             cout << "cd <path>       - Change directory\n";
             cout << "open <file>     - Open a file and append text\n";
@@ -522,14 +527,14 @@ int main()
             cout << "rm <item>       - Remove a file or directory\n";
             cout << "root <command>  - Run a command with sudo privileges\n";
             cout << "exit            - Exit the shell\n";
-            cout << lines_char << "\n";
+            cout << "\033[1;36m" << help_lines << "\033[0m\n";
         }
         else if (command == "mv")
         {
             string source, destination;
             if (!(iss >> quoted(source) >> quoted(destination)))
             {
-                cerr << "mv: source and destination required\n";
+                cerr << "gsh mv: source and destination required\n";
                 last_command_succeeded = false;
                 continue;
             }
@@ -539,7 +544,7 @@ int main()
                 filesystem::rename(source, destination, ec);
                 if (ec)
                 {
-                    cerr << "mv: could not move: " << source << " to " << destination << ": " << ec.message() << '\n';
+                    cerr << "gsh mv: could not move: " << source << " to " << destination << ": " << ec.message() << '\n';
                     last_command_succeeded = false;
                 }
             }
@@ -547,14 +552,14 @@ int main()
         else if (command == "rn") {
             string newname, oldname;
             if (!(iss >> quoted(oldname) >> quoted(newname))) {
-                cerr << "rn: old name and new name required\n";
+                cerr << "gsh rn: old name and new name required\n";
                 last_command_succeeded = false;
                 continue;
             } else {
                 error_code ec;
                 filesystem::rename(oldname, newname, ec);
                 if (ec) {
-                    cerr << "rn: could not rename: " << oldname << " to " << newname << ": " << ec.message() << '\n';
+                    cerr << "gsh rn: could not rename: " << oldname << " to " << newname << ": " << ec.message() << '\n';
                     last_command_succeeded = false;
                 }
             }
@@ -564,7 +569,7 @@ int main()
             string source, destination;
             if (!(iss >> quoted(source) >> quoted(destination)))
             {
-                cerr << "cp: source and destination required\n";
+                cerr << "gsh cp: source and destination required\n";
                 last_command_succeeded = false;
                 continue;
             }
@@ -574,7 +579,7 @@ int main()
                 filesystem::copy(source, destination, ec);
                 if (ec)
                 {
-                    cerr << "cp: could not copy: " << source << " to " << destination << ": " << ec.message() << '\n';
+                    cerr << "gsh cp: could not copy: " << source << " to " << destination << ": " << ec.message() << '\n';
                     last_command_succeeded = false;
                 }
             }
@@ -609,7 +614,7 @@ int main()
         {
             if (!clearTerm())
             {
-                cerr << "clear: could not clear terminal\n";
+                cerr << "gsh clear: could not clear terminal\n";
                 last_command_succeeded = false;
             }
         }
@@ -617,12 +622,12 @@ int main()
         {
             if (!(iss >> quoted(arg)))
             {
-                cerr << "touch: filename required\n";
+                cerr << "gsh touch: filename required\n";
                 last_command_succeeded = false;
             }
             else if (!create_file(arg))
             {
-                cerr << "touch: could not create file: " << arg << '\n';
+                cerr << "gsh touch: could not create file: " << arg << '\n';
                 last_command_succeeded = false;
             }
         }
@@ -630,12 +635,12 @@ int main()
         {
             if (!(iss >> quoted(arg)))
             {
-                cerr << "mkdir: directory name required\n";
+                cerr << "gsh mkdir: directory name required\n";
                 last_command_succeeded = false;
             }
             else if (!Create_Directory(arg))
             {
-                cerr << "mkdir: could not create directory: " << arg << '\n';
+                cerr << "gsh mkdir: could not create directory: " << arg << '\n';
                 last_command_succeeded = false;
             }
         }
@@ -643,16 +648,16 @@ int main()
         {
             if (!(iss >> quoted(arg)))
             {
-                cerr << "app: program name required\n";
+                cerr << "gsh app: program name required\n";
                 last_command_succeeded = false;
             }
             else if (!AppOpener::open(arg))
             {
-                cerr << "app: could not start: " << arg << '\n';
+                cerr << "gsh app: could not start: " << arg << '\n';
                 last_command_succeeded = false;
             }
             else
-                cout << "Started: " << arg << '\n';
+                cout << "gsh app Started: " << arg << '\n';
         }
 
         // Run command as root with sudo privileges 
@@ -662,7 +667,7 @@ int main()
             getline(iss, root_command);
             const size_t first_command_char = root_command.find_first_not_of(" \t");
             if (first_command_char == string::npos) {
-                cerr << "root: command required\n";
+                cerr << "gsh root: command required\n";
                 last_command_succeeded = false;
                 continue;
             }
@@ -675,7 +680,7 @@ int main()
         {
             if (!(iss >> quoted(arg)))
             {
-                cerr << "python: file path required\n";
+                cerr << "gsh python: file path required\n";
                 last_command_succeeded = false;
             }
             else
@@ -684,16 +689,45 @@ int main()
                 pythonRunner.runPythonFile(arg);
             }
         }
+        else if (command == "gsh")
+        {
+            cout << "\033[1;36m" << help_lines << "\033[0m\n"
+                 << "GSH (Genius Shell) - A simple shell implementation\n"
+                 << "Version: 0.2.0\n";
+        }
+        else if (command == "stat") {
+            if (!(iss >> quoted(arg))) {
+                cerr << "gsh stat file: file path required\n";
+                last_command_succeeded = false;
+            } else {
+                error_code ec;
+                filesystem::file_status status = filesystem::status(arg, ec);
+                if (ec) {
+                    cerr << "gsh stat file: could not retrieve status for: " << arg << ": " << ec.message() << '\n';
+                    last_command_succeeded = false;
+                } else {
+                    cout << "File: " << arg << "\n";
+                    cout << "Type: " << (status.type() == filesystem::file_type::regular ? "Regular File" :
+                                         status.type() == filesystem::file_type::directory ? "Directory" :
+                                         status.type() == filesystem::file_type::symlink ? "Symbolic Link" : "Other") << "\n";
+                    cout << "Size: " << filesystem::file_size(arg, ec) << " bytes\n";
+                    cout << "Permissions: "
+                         << ((status.permissions() & filesystem::perms::owner_read) != filesystem::perms::none ? 'r' : '-')
+                         << ((status.permissions() & filesystem::perms::owner_write) != filesystem::perms::none ? 'w' : '-')
+                         << ((status.permissions() & filesystem::perms::owner_exec) != filesystem::perms::none ? 'x' : '-') << "\n";
+                }
+            }
+        }
         else if (command == "rm")
         {
             if (!(iss >> quoted(arg)))
             {
-                cerr << "rm: path required\n";
+                cerr << "gsh rm: path required\n";
                 last_command_succeeded = false;
             }
             else if (!RemoveItems(arg))
             {
-                cerr << "rm: could not remove: " << arg << '\n';
+                cerr << " gsh rm: could not remove: " << arg << '\n';
                 last_command_succeeded = false;
             }
         }
@@ -705,7 +739,7 @@ int main()
         }
         else
         {
-            cerr << "Unknown command: " << command << '\n';
+            cerr << "gsh Unknown command: " << command << '\n';
             last_command_succeeded = false;
         }
     }
